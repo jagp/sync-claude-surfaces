@@ -11,9 +11,11 @@ Jared Parmenter. Prefers: autonomous execution when context is sufficient; ask o
 
 ## Conventions
 - Language: TypeScript (Node) for the MCP server unless a decision in the log says otherwise.
-- Keep the first version tiny. Three tools: `register`, `who`, `log`. Resist adding a fourth until the three are used daily.
-- Storage: single SQLite file at `~/.claude-sync/sync.db`. No external services in v1.
-- Every tool call writes an audit row (surface, session id, timestamp, tool, summary).
+- Keep it tiny. Three log tools (`register`, `who`, `log`) plus the read-only `usage` feed for the iPhone widget (added 2026-12-14, see `docs/cloudflare-questions-log.md` Q1-Q2). Resist a fifth.
+- One tool definition (`src/tools.ts`) over the `Store` interface (`src/store.ts`); backends are D1 (`worker/d1store.ts`, production at `https://sync.jagp.me`) and node:sqlite (`src/db.ts`, local stdio fallback). Shared SQL lives in `src/store.ts`.
+- The Claude Code OAuth token never leaves cog: cog pushes usage to `/push`; the token is read-only, never refreshed.
+- Run `npm test` (needs `npm run dev:worker` running) before calling any change done.
+- Every register/who/log call writes an audit row (surface, session id, timestamp, tool, summary). `usage` is read-only and writes nothing.
 - Nothing in this repo contains client data. Example payloads use fake names.
 
 ## Non-goals (v1)
