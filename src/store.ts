@@ -7,6 +7,9 @@ export const DEFAULT_PROJECT = 'default';
 export type Session = { session_id: string; project: string; surface: string; hint: string | null; first_seen: string; last_seen: string };
 export type Entry = { id: number; project: string; session_id: string | null; surface: string | null; ts: string; entry: string };
 
+/** One row of active_projects: a project and how recently, how much and from where it was used. */
+export type ProjectSummary = { project: string; last_active: string; sessions: number; entries: number; surfaces: string[] };
+
 export type UsageWindow = { pct: number; resets_at: string };
 export type UsageSource = 'statusline' | 'endpoint';
 export type UsageSnapshot = {
@@ -23,6 +26,8 @@ export interface Store {
   roster(project: string): Promise<Omit<Session, 'project'>[]>;
   readEntries(project: string, since?: string, limit?: number): Promise<Entry[]>;
   appendEntry(project: string, sessionId: string | undefined, entry: string): Promise<Entry>;
+  /** Run ACTIVE_PROJECTS (below) with [since ?? null, surface ?? null] and map rows through rowToProject. */
+  activeProjects(since?: string, surface?: string): Promise<ProjectSummary[]>;
   audit(tool: string, sessionId: string | undefined, surface: string | undefined, summary: string): Promise<void>;
   getUsage(): Promise<UsageSnapshot | null>;
   /**
@@ -49,6 +54,40 @@ export const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS entries_project_id ON entries(project, id)',
   'CREATE INDEX IF NOT EXISTS sessions_project_seen ON sessions(project, last_seen)',
 ];
+
+/*
+ * Project list for the active_projects tool (src/tools.ts). Parameters: ?1 = since (ISO or NULL), ?2 = surface (or NULL).
+ *
+ *   s  = per project, from sessions: how many, the latest last_seen, and every surface that registered on it
+ *   e  = per project, from entries: how many log entries, and the latest entry time
+ *   p  = every project name found in either table (a project can have entries but no sessions, e.g. imported history)
+ *   last_active = the later of the two latest times
+ * Filters:
+ *   - '__smoke__' is the smoke tests' scratch project (scripts/smoke-worker.ts#P): never listed
+ *   - since:   only projects active after it
+ *   - surface: only projects that surface registered a session on (after `since`, when both are given).
+ *              The counts and surfaces list still describe the whole project, so the caller sees what else uses it.
+ * Newest first; ties sort by name so both backends return the same order.
+ */
+const LAST_ACTIVE = `max(coalesce(s.last_seen, ''), coalesce(e.last_entry, ''))`;
+export const ACTIVE_PROJECTS = `WITH
+  s AS (SELECT project, count(*) AS sessions, max(last_seen) AS last_seen, group_concat(DISTINCT surface) AS surfaces FROM sessions GROUP BY project),
+  e AS (SELECT project, count(*) AS entries, max(ts) AS last_entry FROM entries GROUP BY project),
+  p AS (SELECT project FROM s UNION SELECT project FROM e)
+SELECT p.project AS project, ${LAST_ACTIVE} AS last_active, coalesce(s.sessions, 0) AS sessions, coalesce(e.entries, 0) AS entries, s.surfaces AS surfaces
+FROM p LEFT JOIN s ON s.project = p.project LEFT JOIN e ON e.project = p.project
+WHERE p.project IS NOT NULL AND p.project <> '__smoke__'
+  AND (?1 IS NULL OR ${LAST_ACTIVE} > ?1)
+  AND (?2 IS NULL OR EXISTS (SELECT 1 FROM sessions x WHERE x.project = p.project AND x.surface = ?2 AND (?1 IS NULL OR x.last_seen > ?1)))
+ORDER BY last_active DESC, project`;
+
+export type ProjectRow = { project: string; last_active: string; sessions: number; entries: number; surfaces: string | null };
+
+// group_concat hands back one comma-joined string in no fixed order: split and sort it, so both backends agree.
+export const rowToProject = (r: ProjectRow): ProjectSummary => ({
+  project: r.project, last_active: r.last_active, sessions: r.sessions, entries: r.entries,
+  surfaces: r.surfaces ? r.surfaces.split(',').sort() : [],
+});
 
 /*
  * Usage merge, done entirely inside ONE SQL statement so concurrent pushes cannot race

@@ -6,7 +6,7 @@ import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { SCHEMA, UPSERT_USAGE, auditSummary, now, rowToUsage, usageArgs, type Entry, type Session, type Store, type UsageRow, type UsageSnapshot } from './store.ts';
+import { ACTIVE_PROJECTS, SCHEMA, UPSERT_USAGE, auditSummary, now, rowToProject, rowToUsage, usageArgs, type Entry, type ProjectRow, type Session, type Store, type UsageRow, type UsageSnapshot } from './store.ts';
 
 export { DEFAULT_PROJECT } from './store.ts';
 export const SYNC_DIR = join(homedir(), '.claude-sync');
@@ -55,6 +55,11 @@ export function openNodeStore(path = DB_PATH): Store {
       const r = db.prepare('INSERT INTO entries(project, session_id, surface, ts, entry) VALUES (?,?,?,?,?)')
         .run(project, sessionId ?? null, s?.surface ?? null, now(), entry);
       return db.prepare('SELECT * FROM entries WHERE id = ?').get(Number(r.lastInsertRowid)) as Entry;
+    },
+
+    async activeProjects(since, surface) {
+      const rows = db.prepare(ACTIVE_PROJECTS).all(since ?? null, surface ?? null) as ProjectRow[];   // SQL + filters: src/store.ts#ACTIVE_PROJECTS
+      return rows.map(rowToProject);
     },
 
     async audit(tool, sessionId, surface, summary) {
