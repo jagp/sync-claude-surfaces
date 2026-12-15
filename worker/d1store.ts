@@ -1,6 +1,6 @@
 // Cloudflare D1 implementation of src/store.ts#Store. Same SQL as the local
 // node:sqlite twin (src/db.ts); D1 is async and uses .bind() instead of spread args.
-import { UPSERT_USAGE, auditSummary, now, rowToUsage, usageArgs, type Entry, type Session, type Store, type UsageRow } from '../src/store.ts';
+import { ACTIVE_PROJECTS, UPSERT_USAGE, auditSummary, now, rowToProject, rowToUsage, usageArgs, type Entry, type ProjectRow, type Session, type Store, type UsageRow } from '../src/store.ts';
 
 // Minimal slice of the D1 binding we use (avoids a @cloudflare/workers-types dependency).
 export interface D1Like {
@@ -47,6 +47,11 @@ export function d1Store(db: D1Like): Store {
       const r = await db.prepare('INSERT INTO entries(project, session_id, surface, ts, entry) VALUES (?,?,?,?,?)')
         .bind(project, sessionId ?? null, s?.surface ?? null, now(), entry).run();
       return (await db.prepare('SELECT * FROM entries WHERE id = ?').bind(r.meta.last_row_id).first<Entry>())!;
+    },
+
+    async activeProjects(since, surface) {
+      const rows = (await db.prepare(ACTIVE_PROJECTS).bind(since ?? null, surface ?? null).all<ProjectRow>()).results;   // SQL + filters: src/store.ts#ACTIVE_PROJECTS
+      return rows.map(rowToProject);
     },
 
     async audit(tool, sessionId, surface, summary) {

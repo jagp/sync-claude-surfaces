@@ -11,6 +11,7 @@ It runs as a Cloudflare Worker with a D1 database at `https://sync.jagp.me`, so 
 | `register` | Announce the current surface and project. Returns the roster and the 10 latest log entries. |
 | `who` | List the sessions on a project, most recently active first. |
 | `log` | Append a decision, or read the log (newest first, optional `since` and `limit`). |
+| `active_projects` | Read-only (`readOnlyHint`). Lists projects, most recently active first: `{ project, last_active, sessions, entries, surfaces }`. Optional `since` (only projects active after it) and `surface` (only projects that surface used, e.g. `claude-ai-web`). The smoke tests' `__smoke__` project is never listed. |
 | `usage` | Read-only (`readOnlyHint`). Returns the latest 5-hour and weekly usage: `{ five_hour: {pct, resets_at}, seven_day: {pct, resets_at}, as_of, source }`. Times are ISO UTC. A `resets_at` in the past means that window has reset since. |
 
 ## How usage gets there
