@@ -43,3 +43,10 @@ Append-only. One dated block per session. Format: date · surface · what was de
 - Done (Jared: "yes delete them both"): deleted the local branches `archive/pre-scrub-develop` and `archive/pre-scrub-feature-cloudflare-worker`. They held the client name from before the scrub and were never pushed.
 - Done (Jared: "yes delete them"): deleted `scripts/tunnel.ps1` and `scripts/autostart.ps1`.
 - Open, queued in Todoist: the claude.ai connector and the widget (no claude.ai session has registered yet), and the push hook for the dashboard statusline.
+
+## 2026-12-15 (later) · Claude Code (feature/2026-12-15-log-2)
+- Resolved (Jared: "Yes that has been done already the AI connector"): the claude.ai connector is in place. A `claude-ai-web` session registered at 08:31Z.
+- Resolved (Jared: "yes build the statusline tee"): the usage push moved out of `~/.claude/statusline.js` into `scripts/statusline-tee.ts`. That script is now `statusLine.command` and runs any renderer underneath it (`CLAUDE_SYNC_STATUSLINE`, default `~/.claude/statusline.js`). Merged in 4de7265. This overturns Q5 in `docs/cloudflare-questions-log.md`.
+- Decided (Jared: "I think it has to be a new command, 'active_projects'", and "we also want a mode where active_projects could accept a surface as an argument"): a fifth tool, `active_projects`, with optional `since` and `surface` filters. It is read-only, but it writes an audit row and hides `__smoke__`. Merged in 6e00bfb and deployed to `sync.jagp.me` (version c82d5408). Live check: `tools/list` shows all five tools, and `surface: "claude-ai-web"` returns `sync-claude-surfaces`.
+- Open, for Jared to decide: the D1 project list has accidental names (`Projects`, `.claude`, `default`). They come from sessions registered outside a repo folder.
+- Open: the iPhone widget (Todoist "claude-sync: build the iPhone widget on the usage tool").
