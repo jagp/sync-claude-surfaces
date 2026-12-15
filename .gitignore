@@ -3,3 +3,4 @@ node_modules/
 *.db-*
 .dev.vars
 .wrangler/
+omnilog.md
