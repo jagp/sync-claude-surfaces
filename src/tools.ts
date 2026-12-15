@@ -1,6 +1,7 @@
-// The four MCP tools. Pure over a Store (src/store.ts), so the local servers
+// The five MCP tools. Pure over a Store (src/store.ts), so the local servers
 // (src/stdio.ts, src/http.ts) and the Worker (worker/index.ts) share one definition.
-// register/who/log are unchanged from v1; usage is the read-only widget feed.
+// register/who/log are unchanged from v1; usage is the read-only widget feed;
+// active_projects lists project names, so a surface can find one without knowing it in advance.
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { DEFAULT_PROJECT, type Store } from './store.ts';
@@ -62,6 +63,23 @@ export function buildServer(store: Store): McpServer {
     const e = await store.appendEntry(p, session_id, entry);
     await store.audit('log', session_id, undefined, `write project=${p}: ${entry}`);
     return json(e);
+  });
+
+  // Project discovery (added 2026-12-15). Every other tool needs an exact project name; this one lists them.
+  //   1. optional filters: since (only projects active after it), surface (only projects that surface used)
+  //   2. one query does the work: src/store.ts#ACTIVE_PROJECTS
+  //   3. one audit row, like register/who/log. readOnlyHint because it changes no shared data.
+  server.registerTool('active_projects', {
+    description: 'List projects with activity, most recent first: name, last_active (ISO UTC), session and entry counts, and the surfaces that used it. Optional since narrows to projects active after that time; optional surface narrows to projects that surface used (e.g. claude-code, claude-ai-web).',
+    inputSchema: {
+      since: z.string().optional().describe('ISO timestamp; only projects active after this'),
+      surface: z.string().optional().describe('e.g. claude-code | claude-ai-web | claude-ai-mobile | cowork'),
+    },
+    annotations: { readOnlyHint: true, title: 'Active projects' },
+  }, async (args) => {
+    const [since, surface] = [wf(args.since), wf(args.surface)];
+    await store.audit('active_projects', undefined, undefined, `since=${since ?? ''} surface=${surface ?? ''}`);
+    return json(await store.activeProjects(since, surface));
   });
 
   // Read-only on purpose: the iPhone widget may only call tools marked readOnlyHint in load().

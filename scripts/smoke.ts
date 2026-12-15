@@ -36,6 +36,28 @@ console.log('log write ok');
 const r = parse(await client.callTool({ name: 'log', arguments: { read: true } }));
 assert.equal(r.length, 1); assert.equal(r[0].entry, 'decided X');
 console.log('log read ok');
+
+// active_projects (src/store.ts#ACTIVE_PROJECTS). This temp DB already holds project "default" (claude-code, 1 entry).
+//   alpha: claude-code + claude-ai-web, one entry written last -> newest
+//   beta:  claude-ai-web only
+//   __smoke__: the smoke tests' scratch project -> never listed
+const call = async (name: string, args: Record<string, unknown> = {}) => parse(await client.callTool({ name, arguments: args }));
+const pause = () => new Promise((res) => setTimeout(res, 5));   // keep timestamps strictly increasing
+await pause(); await call('register', { project: 'beta', surface: 'claude-ai-web' });
+await pause(); await call('register', { project: '__smoke__', surface: 'claude-ai-web' });
+await pause(); await call('register', { project: 'alpha', surface: 'claude-ai-web' });
+await pause(); const alphaCode = await call('register', { project: 'alpha', surface: 'claude-code' });
+await pause(); await call('log', { project: 'alpha', session_id: alphaCode.session_id, entry: 'alpha decision' });
+const all = await call('active_projects');
+assert.deepEqual(all.map((p: any) => p.project), ['alpha', 'beta', 'default'], 'newest first, __smoke__ hidden');
+assert.deepEqual(all[0], { project: 'alpha', last_active: all[0].last_active, sessions: 2, entries: 1, surfaces: ['claude-ai-web', 'claude-code'] });
+const web = await call('active_projects', { surface: 'claude-ai-web' });
+assert.deepEqual(web.map((p: any) => p.project), ['alpha', 'beta'], 'surface filter: only projects that surface used');
+assert.deepEqual(web[0].surfaces, ['claude-ai-web', 'claude-code'], 'counts and surfaces still describe the whole project');
+assert.deepEqual((await call('active_projects', { since: all[1].last_active })).map((p: any) => p.project), ['alpha'], 'since filter');
+assert.deepEqual(await call('active_projects', { surface: 'beta-surface-nobody-used' }), []);
+assert.deepEqual(await call('active_projects', { since: '2999-01-01T00:00:00.000Z' }), []);
+console.log('active_projects ok');
 await client.close();
 
 // --- http ---
@@ -67,7 +89,7 @@ try {
   const hc = new Client({ name: 'smoke-http', version: '0.0.0' });
   await hc.connect(new StreamableHTTPClientTransport(new URL(base + '/mcp/' + TEST_TOKEN)));
   const tools = await hc.listTools();
-  assert.deepEqual(tools.tools.map((t) => t.name).sort(), ['log', 'register', 'usage', 'who']);
+  assert.deepEqual(tools.tools.map((t) => t.name).sort(), ['active_projects', 'log', 'register', 'usage', 'who']);
   console.log('http tools/list ok');
   await hc.close();
 } finally {

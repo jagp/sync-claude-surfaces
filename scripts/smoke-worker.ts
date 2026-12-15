@@ -68,8 +68,9 @@ const remoteTools = sortTools((await remote.listTools()).tools);
 assert.deepEqual(remoteTools, sortTools((await local.listTools()).tools), 'tools/list differs between Worker and stdio');
 assert.equal(remote.getInstructions(), local.getInstructions());
 await local.close();
-assert.deepEqual(remoteTools.map((t) => t.name), ['log', 'register', 'usage', 'who']);
+assert.deepEqual(remoteTools.map((t) => t.name), ['active_projects', 'log', 'register', 'usage', 'who']);
 assert.equal(remoteTools.find((t) => t.name === 'usage')!.annotations?.readOnlyHint, true);
+assert.equal(remoteTools.find((t) => t.name === 'active_projects')!.annotations?.readOnlyHint, true);
 console.log('contract parity ok');
 
 // --- 3. register / who / log ---
@@ -88,6 +89,23 @@ const lone = parse(await remote.callTool({ name: 'log', arguments: { project: P,
 assert.equal(lone.entry, 'lone \ufffd here');
 assert.equal(parse(await remote.callTool({ name: 'log', arguments: { project: P, read: true, limit: 1 } }))[0].entry, 'lone \ufffd here');
 console.log('register/who/log ok');
+
+// active_projects on D1 (full behaviour is tested on node:sqlite in scripts/smoke.ts; the SQL is shared).
+// Read-only, so safe against production: it must answer, keep its shape, and never list the scratch project.
+const projects = parse(await remote.callTool({ name: 'active_projects', arguments: {} }));
+assert.ok(Array.isArray(projects) && projects.every((p: any) => typeof p.project === 'string' && Array.isArray(p.surfaces)));
+assert.ok(!projects.some((p: any) => p.project === P), '__smoke__ must stay hidden');
+const smokeSurface = parse(await remote.callTool({ name: 'active_projects', arguments: { surface: 'smoke' } }));
+assert.ok(!smokeSurface.some((p: any) => p.project === P), 'surface filter must not reveal __smoke__ either');
+if (isLocal) {
+  // Local only (writes a visible project): prove D1 binds ?1/?2 the way node:sqlite does, with a real match.
+  const surface = `smoke-ap-${Date.now()}`;
+  await remote.callTool({ name: 'register', arguments: { project: 'smoke-ap', surface } });
+  const hit = parse(await remote.callTool({ name: 'active_projects', arguments: { surface, since: stamp.slice(6) } }));
+  assert.deepEqual(hit.map((p: any) => p.project), ['smoke-ap']);
+  assert.ok(hit[0].surfaces.includes(surface));
+}
+console.log('active_projects ok');
 
 // --- 3b. side effects (local only: reads wrangler dev's D1 directly) ---
 // register writes 1 audit row, who 1, log write 1, log read 1; log calls with a session_id touch last_seen.
@@ -190,7 +208,7 @@ if (isLocal) {
 // Bearer auth on /mcp works too (Claude Code can use a header instead of the path).
 const viaBearer = new Client({ name: 'smoke-bearer', version: '0.0.0' });
 await viaBearer.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${SYNC}` } } }));
-assert.equal((await viaBearer.listTools()).tools.length, 4);
+assert.equal((await viaBearer.listTools()).tools.length, remoteTools.length);   // same five tools as section 2
 await viaBearer.close();
 await remote.close();
 console.log('SMOKE-WORKER PASS');
