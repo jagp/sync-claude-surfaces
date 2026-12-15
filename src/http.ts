@@ -54,6 +54,6 @@ const httpServer = createServer(async (req, res) => {
 });
 
 httpServer.listen(PORT, HOST, () => {
-  // Never print the token: tunnel.ps1 redirects this to a log file. The connector URL is in ~/.claude-sync/connector-url.txt.
+  // Never print the token: this line may end up in a log file. The connector URL is in ~/.claude-sync/connector-url.txt.
   console.log(`claude-surfaces-sync listening on http://${HOST}:${PORT}/mcp/<token>`);
 });
