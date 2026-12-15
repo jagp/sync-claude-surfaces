@@ -1,16 +1,21 @@
 {
   "name": "claude-surfaces-sync",
-  "version": "1.0.0",
-  "description": "",
+  "version": "1.1.0",
+  "description": "Shared log + usage feed across Claude surfaces (MCP server: local stdio and Cloudflare Worker)",
   "main": "index.js",
   "directories": {
     "doc": "docs"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node scripts/smoke.ts && node scripts/test-worker-auth.ts && node scripts/test-push-usage.ts && node scripts/test-import.ts && node scripts/smoke-worker.ts http://127.0.0.1:8788",
     "start:stdio": "node src/stdio.ts",
     "start:http": "node src/http.ts",
-    "smoke": "node scripts/smoke.ts"
+    "smoke": "node scripts/smoke.ts",
+    "smoke:worker": "node scripts/smoke-worker.ts",
+    "dev:worker": "wrangler dev --port 8788 --ip 127.0.0.1",
+    "deploy": "wrangler deploy",
+    "import:d1": "node scripts/import-d1.ts",
+    "push:poll": "node scripts/push-usage.ts poll"
   },
   "keywords": [],
   "author": "",
