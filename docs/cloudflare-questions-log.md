@@ -13,7 +13,7 @@ Jared, 2026-12-14: "move forward with the cloudflare integration as discussed ..
 | Q7 | How to import `sync.db` safely? | `VACUUM INTO` snapshot, then staging tables in D1, then set-based merges. Strings travel hex-encoded and long text in 20 KB chunks. Identical rows are kept (the k-th copy is inserted while D1 holds fewer than k). Re-runs are idempotent, so the delta can be imported after cutover. *(Revised in review: quoted literals failed on NUL, `BEGIN TRANSACTION`, large rows and expression depth.)* | Open sessions keep writing locally until they restart. |
 | Q8 | How to switch Claude Code? | `claude mcp remove` / `claude mcp add --transport http`, only after the remote smoke test passes. | Running sessions rewrite `~/.claude.json`, so a hand edit could be clobbered. |
 | Q9 | Poll cadence and stale guard? | The Scheduled Task runs every 10 min, hidden (`conhost --headless`). It skips when a statusline push landed in the last 10 min, when `expiresAt` has passed, or on a 401. It never refreshes the token. | This follows handoff decision 3. |
-| Q10 | Retire `tunnel.ps1` / `autostart.ps1`? | No. They stay until Jared OKs removal; the README marks them legacy. | The handoff requires his OK. |
+| Q10 | Retire `tunnel.ps1` / `autostart.ps1`? | No. They stay until Jared OKs removal; the README marks them legacy. **Overturned 2026-12-15: Jared said "yes delete them"; both are deleted.** | The handoff requires his OK. |
 | Q11 | Commit? | No commit. The work stays in the working tree on `feature/cloudflare-worker`. | "Commit only when he asks." |
 
 | Q12 | `sync.jagp.me` returns `403` with `cf-mitigated: challenge` to every non-browser client, and `https://jagp.me/` does too. Do we work around it with a `*.workers.dev` URL? | No. This is a **blocker**: production stays unreachable until the zone allows the subdomain. The wrangler token has only `zone (read)` and can't read or change security settings. A workers.dev URL would change the connector URL that gets pasted into claude.ai once. | The zone's security config belongs to Jared. If the cause is Bot Fight Mode (free plan), a WAF skip rule can't exempt one hostname, and the choice becomes "turn Bot Fight Mode off" or "use workers.dev". |
@@ -37,4 +37,4 @@ Original note:
 - Add the custom connector in claude.ai (Settings → Connectors). The URL is in `%USERPROFILE%\.claude-sync\connector-url.txt`, and it contains the secret.
 - Build the iPhone widget in a claude.ai chat (iphone-widget-builder) once the connector works.
 - Decide whether the claude-tui-dashboard repo's statusline should get the same hook.
-- Approve deleting `scripts/tunnel.ps1` and `scripts/autostart.ps1`, and approve a commit.
+- ~~Approve deleting `scripts/tunnel.ps1` and `scripts/autostart.ps1`, and approve a commit.~~ (Committed 2026-12-14. Deletion approved 2026-12-15, Jared: "yes delete them".)

@@ -34,3 +34,12 @@ Append-only. One dated block per session. Format: date · surface · what was de
 - Open: re-run `npm run import:d1` once the sessions opened before cutover have closed (they still write to the local `sync.db`).
 - Open: Jared adds the claude.ai connector (URL in `~/.claude-sync/connector-url.txt`) and builds the widget. The work is uncommitted on `feature/cloudflare-worker` until Jared asks for a commit. Retiring `tunnel.ps1`/`autostart.ps1` needs his OK. The claude-tui-dashboard statusline copy has no push hook.
 - Known nits, accepted: `as_of` can advance on a push whose windows were all ignored; a delta import can place older local rows after newer Worker rows (`log` sorts by id); the statusline throttle is shared across sessions.
+
+## 2026-12-15 · Claude Code (feature/2026-12-15-log)
+- Resolved: the commit question from 12-14. The work was committed, merged into `develop` (34f755d) and pushed to the public `jagp/sync-claude-surfaces`.
+- Done: re-ran `npm run import:d1`. Local holds 124 sessions, 340 entries and 475 audit rows; D1 holds 127, 343 and 484 (it has every local row plus the remote-only writes). The local `sync.db` has had no write since 04:26Z on 12-15. Two old `src/stdio.ts` processes (started 12-14 at 14:01 and 17:44) still run under pre-cutover sessions; if those sessions write before they close, run the import again.
+- Checked: the `claude-sync-usage-poll` task ran at 02:06 with result 0, and `push-state.json` holds fresh windows. No autostart entry or cloudflared process is left from the tunnel era.
+- Closed: the Todoist item "claude-sync: decide on the tunnel", answered by the Worker move.
+- Done (Jared: "yes delete them both"): deleted the local branches `archive/pre-scrub-develop` and `archive/pre-scrub-feature-cloudflare-worker`. They held the client name from before the scrub and were never pushed.
+- Done (Jared: "yes delete them"): deleted `scripts/tunnel.ps1` and `scripts/autostart.ps1`.
+- Open, queued in Todoist: the claude.ai connector and the widget (no claude.ai session has registered yet), and the push hook for the dashboard statusline.

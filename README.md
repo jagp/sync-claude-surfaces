@@ -74,4 +74,4 @@ To rotate a token:
 
 ## Offline fallback
 
-`scripts\install.ps1` registers the local stdio server (`src/stdio.ts`, SQLite at `%USERPROFILE%\.claude-sync\sync.db`) with Claude Code. `scripts\tunnel.ps1` and `scripts\autostart.ps1` are the older quick-tunnel route to claude.ai. They are kept as legacy and the Worker replaces them.
+`scripts\install.ps1` registers the local stdio server (`src/stdio.ts`, SQLite at `%USERPROFILE%\.claude-sync\sync.db`) with Claude Code. claude.ai reaches the server only through the Worker.
