@@ -24,3 +24,13 @@ Append-only. One dated block per session. Format: date · surface · what was de
 - Decided: zero-build toolchain. Node 24 runs `.ts` directly and has `node:sqlite` built in, so the only dependencies are `@modelcontextprotocol/sdk` and `zod`.
 - Open: quick-tunnel URLs change on reboot, so the connector must be re-added after a restart. Fix: a named Cloudflare tunnel (needs a Cloudflare login) or a VPS.
 - Open: syncing Claude Code transcripts and auto-memory into the hub, so chat can read them. Still a non-goal for v1.
+
+## 2026-12-14 · Claude Code (feature/cloudflare-worker)
+- Decided: claude-sync now runs as a Cloudflare Worker plus D1 at `https://sync.jagp.me`. One tool definition sits over a `Store` interface (D1 in production, node:sqlite for the local stdio fallback). The history import landed all 124 sessions, 339 entries and 474 audit rows.
+- Decided: added a 4th tool, `usage`, read-only for the iPhone widget. Usage is pushed from cog (a statusline hook plus a 10-minute poll task) to `POST /push`, which needs its own `PUSH_TOKEN`. The OAuth token never leaves cog and is never refreshed.
+- Decided: snapshots are merged in a single SQL statement. Within one window the max pct wins; a later reset replaces the window; an older `as_of` gets a 409. The decisions taken without asking (Q1-Q17) are recorded in `docs/cloudflare-questions-log.md`.
+- Resolved: the jagp.me zone challenged every non-browser client. Jared turned off Bot Fight Mode at 23:03. Claude Code was then switched to the remote server.
+- Verified: an adversarial review loop with two fresh Opus/high reviewers per round, one doing code review and one live validation. Six rounds; round 6 passed with both reviewers. `npm test` runs 5 suites.
+- Open: re-run `npm run import:d1` once the sessions opened before cutover have closed (they still write to the local `sync.db`).
+- Open: Jared adds the claude.ai connector (URL in `~/.claude-sync/connector-url.txt`) and builds the widget. The work is uncommitted on `feature/cloudflare-worker` until Jared asks for a commit. Retiring `tunnel.ps1`/`autostart.ps1` needs his OK. The claude-tui-dashboard statusline copy has no push hook.
+- Known nits, accepted: `as_of` can advance on a push whose windows were all ignored; a delta import can place older local rows after newer Worker rows (`log` sorts by id); the statusline throttle is shared across sessions.
