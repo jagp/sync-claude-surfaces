@@ -1,0 +1,16 @@
+// claude-sync Worker. Secrets (never in this file): SYNC_TOKEN, PUSH_TOKEN via `wrangler secret put`.
+// Local dev reads them from .dev.vars (gitignored).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "claude-sync",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],   // the MCP SDK pulls in a few node built-ins
+  "workers_dev": false,                        // only reachable at the custom domain below
+  "preview_urls": false,
+  "routes": [{ "pattern": "sync.jagp.me", "custom_domain": true }],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "claude-sync", "database_id": "a410aae7-322b-433c-820a-3e81a6a1cd19", "migrations_dir": "migrations" }
+  ],
+  "observability": { "enabled": false }        // request logs would include /mcp/<token> URLs
+}

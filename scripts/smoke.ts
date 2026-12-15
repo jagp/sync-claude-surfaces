@@ -14,6 +14,7 @@ const tmp = mkdtempSync(join(tmpdir(), 'sync-smoke-'));
 const env = { ...process.env, SYNC_DB: join(tmp, 'sync.db') } as Record<string, string>;
 
 const parse = (r: any) => JSON.parse(r.content[0].text);
+const TEST_TOKEN = 't'.repeat(40);   // src/http.ts refuses tokens under 32 characters
 
 // --- stdio ---
 const client = new Client({ name: 'smoke', version: '0.0.0' });
@@ -39,7 +40,7 @@ await client.close();
 
 // --- http ---
 const port: number = await new Promise((res) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = (s.address() as any).port; s.close(() => res(p)); }); });
-const proc = spawn(process.execPath, [join(root, 'src', 'http.ts')], { env: { ...env, SYNC_TOKEN: 'test', SYNC_PORT: String(port) }, stdio: ['ignore', 'pipe', 'inherit'] });
+const proc = spawn(process.execPath, [join(root, 'src', 'http.ts')], { env: { ...env, SYNC_TOKEN: TEST_TOKEN, SYNC_PORT: String(port) }, stdio: ['ignore', 'pipe', 'inherit'] });
 try {
   await new Promise<void>((res, rej) => {
     const t = setTimeout(() => rej(new Error('http server start timeout')), 10000);
@@ -49,12 +50,24 @@ try {
   const base = `http://127.0.0.1:${port}`;
   assert.equal((await fetch(base + '/health')).status, 200);
   assert.equal((await fetch(base + '/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 401);
+  assert.equal((await fetch(base + '/mcp/%E0%A4%A', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 401, 'malformed escape must not crash');
+  assert.equal((await fetch(base + '/health')).status, 200, 'still alive after a malformed escape');
   console.log('http health/401 ok');
 
+  // Fail closed: the local server must refuse to start with an empty or short token.
+  // (an empty SYNC_TOKEN is not "weak": loadToken then generates a 64-hex token file, so it isn't tried here)
+  for (const weak of [' '.repeat(40), 'x'.repeat(31), 'short']) {
+    const tokenHome = mkdtempSync(join(tmpdir(), 'sync-smoke-tok-'));
+    const bad = spawn(process.execPath, [join(root, 'src', 'http.ts')], { env: { ...env, SYNC_TOKEN: weak, SYNC_PORT: '0', USERPROFILE: tokenHome, HOME: tokenHome }, stdio: 'ignore' });
+    const code = await new Promise((res) => bad.on('exit', res));
+    assert.equal(code, 1, `weak token ${JSON.stringify(weak.slice(0, 3))}... must refuse to start`);
+  }
+  console.log('http weak-token refusal ok');
+
   const hc = new Client({ name: 'smoke-http', version: '0.0.0' });
-  await hc.connect(new StreamableHTTPClientTransport(new URL(base + '/mcp/test')));
+  await hc.connect(new StreamableHTTPClientTransport(new URL(base + '/mcp/' + TEST_TOKEN)));
   const tools = await hc.listTools();
-  assert.deepEqual(tools.tools.map((t) => t.name).sort(), ['log', 'register', 'who']);
+  assert.deepEqual(tools.tools.map((t) => t.name).sort(), ['log', 'register', 'usage', 'who']);
   console.log('http tools/list ok');
   await hc.close();
 } finally {
