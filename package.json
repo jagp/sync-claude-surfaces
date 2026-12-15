@@ -7,7 +7,7 @@
     "doc": "docs"
   },
   "scripts": {
-    "test": "node scripts/smoke.ts && node scripts/test-worker-auth.ts && node scripts/test-push-usage.ts && node scripts/test-import.ts && node scripts/smoke-worker.ts http://127.0.0.1:8788",
+    "test": "node scripts/smoke.ts && node scripts/test-worker-auth.ts && node scripts/test-push-usage.ts && node scripts/test-statusline-tee.ts && node scripts/test-import.ts && node scripts/smoke-worker.ts http://127.0.0.1:8788",
     "start:stdio": "node src/stdio.ts",
     "start:http": "node src/http.ts",
     "smoke": "node scripts/smoke.ts",

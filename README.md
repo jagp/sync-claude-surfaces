@@ -17,7 +17,7 @@ It runs as a Cloudflare Worker with a D1 database at `https://sync.jagp.me`, so 
 
 The OAuth token never leaves this PC. The PC pushes snapshots to the Worker, which stores only the latest one:
 
-- **Statusline:** `~/.claude/statusline.js` calls `claudeSyncPush`, which spawns `scripts/push-usage.ts statusline` hidden, at most once a minute. A push goes out only when that session's numbers changed.
+- **Statusline:** `~/.claude/settings.json` sets `statusLine.command` to `node "<repo>/scripts/statusline-tee.ts"`. The tee spawns `scripts/push-usage.ts statusline` hidden, at most once a minute, then runs the real statusline (`~/.claude/statusline.js`, or the file named in `CLAUDE_SYNC_STATUSLINE`) with the same input and prints its output. A push goes out only when that session's numbers changed. Any statusline works underneath, the dashboard or not. If a tool such as `activate-dashboard` rewrites `statusLine.command`, set it back to the tee.
 - **Poll:** the Scheduled Task `claude-sync-usage-poll` (`scripts/usage-task.ps1`) runs `scripts/push-usage.ts poll` hidden every 10 minutes. It reads the usage endpoint and is read-only: it never refreshes the token. It skips the run if a statusline push is fresher, if the token has expired, or on a 401.
 
 The Worker merges each snapshot into the stored one in a single SQL statement:

@@ -2,7 +2,7 @@
 // The OAuth token is read locally and never sent anywhere but api.anthropic.com.
 //
 //   node scripts/push-usage.ts statusline '<rate_limits JSON>' [session_id]
-//       Spawned detached by the ~/.claude/statusline.js hook (at most once a minute).
+//       Spawned detached by scripts/statusline-tee.ts, the statusline command (at most once a minute).
 //       Pushes only when this session's numbers changed since its last push.
 //   node scripts/push-usage.ts poll
 //       Run every 10 min by the "claude-sync-usage-poll" Scheduled Task (scripts/usage-task.ps1).
